@@ -9,7 +9,9 @@
 #include "menu_items/ConnectMenu.h"
 #include "menu_items/EthernetMenu.h"
 #include "menu_items/FileMenu.h"
+#ifndef NO_GPS
 #include "menu_items/GpsMenu.h"
+#endif
 #include "menu_items/IRMenu.h"
 #include "menu_items/OthersMenu.h"
 #include "menu_items/WifiMenu.h"
@@ -21,7 +23,9 @@ public:
     ClockMenu clockMenu;
     ConnectMenu connectMenu;
     ConfigMenu configMenu;
+#ifndef NO_GPS
     GpsMenu gpsMenu;
+#endif
     IRMenu irMenu;
     OthersMenu othersMenu;
     WifiMenu wifiMenu;

@@ -2,7 +2,9 @@
 #include "core/wifi/wifi_common.h"
 #include "display.h"
 #include "modules/others/qrcode_menu.h"
+#ifndef NO_RF
 #include "modules/rf/rf_utils.h" // for initRfModule
+#endif
 #include "mykeyboard.h"
 #include "powerSave.h"
 #include "sd_functions.h"
@@ -497,6 +499,7 @@ void removeEvilWifiMenu() {
 **  Handles Menu to set the RF module in use
 **********************************************************************/
 void setRFModuleMenu() {
+#ifndef NO_RF
     int result = 0;
     int idx = 0;
     uint8_t pins_setup = 0;
@@ -562,6 +565,7 @@ void setRFModuleMenu() {
     }
     // fallback to "M5 RF433T/R" on errors
     bruceConfig.setRfModule(M5_RF_MODULE);
+#endif
 }
 
 /*********************************************************************
@@ -569,6 +573,7 @@ void setRFModuleMenu() {
 **  Handles Menu to set the default frequency for the RF module
 **********************************************************************/
 void setRFFreqMenu() {
+#ifndef NO_RF
     float result = 433.92;
     String freq_str = keyboard(String(bruceConfig.rfFreq), 10, "Default frequency:");
     if (freq_str.length() > 1) {
@@ -582,6 +587,7 @@ void setRFFreqMenu() {
     displayError("Invalid frequency");
     bruceConfig.setRfFreq(433.92); // reset to default
     delay(1000);
+#endif
 }
 
 /*********************************************************************

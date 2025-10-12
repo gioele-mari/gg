@@ -1,12 +1,11 @@
 #include "core/main_menu.h"
-#include <globals.h>
-
 #include "core/powerSave.h"
 #include "core/serial_commands/cli.h"
 #include "core/utils.h"
 #include "esp32-hal-psram.h"
 #include "esp_task_wdt.h"
 #include <functional>
+#include <globals.h>
 #include <string>
 #include <vector>
 io_expander ioExpander;
@@ -139,7 +138,6 @@ volatile int tftHeight = VECTOR_DISPLAY_DEFAULT_WIDTH;
 #include "core/wifi/wifi_common.h"
 #include "modules/bjs_interpreter/interpreter.h" // for JavaScript interpreter
 #include "modules/others/audio.h"                // for playAudioFile
-#include "modules/rf/rf_utils.h"                 // for initCC1101once
 #include <Wire.h>
 
 /*********************************************************************
@@ -171,26 +169,6 @@ void _post_setup_gpio() {}
  **  Function: setup_gpio
  **  Setup GPIO pins
  *********************************************************************/
-void setup_gpio() {
-
-    // init setup from /ports/*/interface.h
-    _setup_gpio();
-
-    // Smoochiee v2 uses a AW9325 tro control GPS, MIC, Vibro and CC1101 RX/TX powerlines
-    ioExpander.init(IO_EXPANDER_ADDRESS, &Wire);
-
-#if TFT_MOSI > 0
-    if (bruceConfigPins.CC1101_bus.mosi == (gpio_num_t)TFT_MOSI)
-        initCC1101once(&tft.getSPIinstance()); // (T_EMBED), CORE2 and others
-    else
-#endif
-        if (bruceConfigPins.CC1101_bus.mosi == bruceConfigPins.SDCARD_bus.mosi)
-        initCC1101once(&sdcardSPI); // (ARDUINO_M5STACK_CARDPUTER) and (ESP32S3DEVKITC1) and devices that
-                                    // share CC1101 pin with only SDCard
-    else initCC1101once(NULL);
-    // (ARDUINO_M5STICK_C_PLUS) || (ARDUINO_M5STICK_C_PLUS2) and others that doesn´t share SPI with
-    // other devices (need to change it when Bruce board comes to shore)
-}
 
 /*********************************************************************
  **  Function: begin_tft
@@ -392,8 +370,8 @@ void setup() {
     BLEConnected = false;
     bruceConfig.bright = 100; // theres is no value yet
     bruceConfig.rotation = ROTATION;
-    setup_gpio();
-#if defined(HAS_SCREEN)
+    _setup_gpio();
+#if defined(HAS_SCREEN) && !defined(NO_TFT)
     tft.init();
     tft.setRotation(bruceConfig.rotation);
     tft.fillScreen(TFT_BLACK);

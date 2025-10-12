@@ -4,7 +4,6 @@
 #include "core/serialcmds.h"
 #include "modules/badusb_ble/ducky_typer.h"
 #include "modules/ir/ir_read.h"
-#include "modules/rf/rf_scan.h"
 
 #include <duktape.h>
 
@@ -616,30 +615,6 @@ static duk_ret_t native_irRead(duk_context *ctx) {
     return 1;
 }
 
-// Subghz functions
-
-static duk_ret_t native_subghzRead(duk_context *ctx) {
-    // usage: subghzRead();
-    // usage: subghzRead(timeout_in_seconds : number);
-    // returns a string of the generated sub file, empty string on timeout or
-    // other errors (decoding failed)
-    String r = "";
-    if (duk_is_number(ctx, 0)) r = RCSwitch_Read(bruceConfig.rfFreq, duk_to_int(ctx, 0)); // custom timeout
-    else r = RCSwitch_Read(bruceConfig.rfFreq, 10);
-    duk_push_string(ctx, r.c_str());
-    return 1;
-}
-
-static duk_ret_t native_subghzReadRaw(duk_context *ctx) {
-    String r = "";
-    if (duk_is_number(ctx, 0))
-        r = RCSwitch_Read(bruceConfig.rfFreq, duk_to_int(ctx, 0),
-                          true); // custom timeout
-    else r = RCSwitch_Read(bruceConfig.rfFreq, 10, true);
-    duk_push_string(ctx, r.c_str());
-    return 1;
-}
-
 static duk_ret_t native_subghzSetFrequency(duk_context *ctx) {
     // usage: subghzSetFrequency(freq_as_float);
     if (duk_is_number(ctx, 0)) bruceConfig.rfFreq = duk_to_number(ctx, 0); // float global var
@@ -1064,8 +1039,7 @@ static duk_ret_t native_require(duk_context *ctx) {
     } else if (filepath == "subghz") {
         bduk_put_prop_c_lightfunc(ctx, obj_idx, "setFrequency", native_subghzSetFrequency, 1, 0);
         // TODO: getFrequency
-        bduk_put_prop_c_lightfunc(ctx, obj_idx, "read", native_subghzRead, 0, 0);
-        bduk_put_prop_c_lightfunc(ctx, obj_idx, "readRaw", native_subghzReadRaw, 0, 0);
+
         bduk_put_prop_c_lightfunc(ctx, obj_idx, "transmitFile", native_subghzTransmitFile, 1, 0);
         bduk_put_prop_c_lightfunc(ctx, obj_idx, "transmit", native_subghzTransmit, 4, 0);
         bduk_put_prop_c_lightfunc(ctx, obj_idx, "setup", native_noop, 0, 0);
@@ -1331,8 +1305,7 @@ void interpreterHandler(void *pvParameters) {
     bduk_register_c_lightfunc(ctx, "irTransmit", native_irTransmit, 3);
 
     // subghz
-    bduk_register_c_lightfunc(ctx, "subghzRead", native_subghzRead, 0);
-    bduk_register_c_lightfunc(ctx, "subghzReadRaw", native_subghzReadRaw, 0);
+
     bduk_register_c_lightfunc(ctx, "subghzSetFrequency", native_subghzSetFrequency, 1);
     bduk_register_c_lightfunc(ctx, "subghzTransmitFile", native_subghzTransmitFile, 1);
     bduk_register_c_lightfunc(ctx, "subghzTransmit", native_subghzTransmit, 4);

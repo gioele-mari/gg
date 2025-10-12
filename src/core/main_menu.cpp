@@ -4,14 +4,7 @@
 #include <globals.h>
 
 MainMenu::MainMenu() {
-    _menuItems = {
-        &wifiMenu,
-        &bleMenu,
-        &othersMenu,
-        &clockMenu,
-        &connectMenu,
-        &configMenu,
-    };
+    _menuItems = {&wifiMenu, &bleMenu, &othersMenu, &clockMenu, &connectMenu, &configMenu};
 
     _totalItems = _menuItems.size();
 }

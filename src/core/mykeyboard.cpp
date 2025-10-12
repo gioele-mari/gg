@@ -2,7 +2,9 @@
 #include "core/wifi/webInterface.h"
 #include "modules/ir/TV-B-Gone.h"
 #include "modules/ir/custom_ir.h"
+#ifndef NO_RF
 #include "modules/rf/rf_send.h"
+#endif
 #include "powerSave.h"
 #include "sd_functions.h"
 #include <ArduinoJson.h>

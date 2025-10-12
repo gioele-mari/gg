@@ -8,14 +8,12 @@
 
 #include "startup_app.h"
 
+#include "core/display.h"
 #include "core/settings.h" // clock
 #include "core/wifi/webInterface.h"
-#include "modules/gps/gps_tracker.h"
-#include "modules/gps/wardriving.h"
+
 #include "modules/pwnagotchi/pwnagotchi.h"
-#include "modules/rf/rf_send.h"
-#include "modules/rfid/PN532KillerTools.h"
-#include "modules/rfid/pn532ble.h"
+
 #ifdef ARDUINO_USB_MODE
 #include "core/massStorage.h"
 #endif
@@ -25,28 +23,22 @@ StartupApp::StartupApp() {
     _startupApps["Brucegotchi"] = []() { brucegotchi_start(); };
 #endif
     _startupApps["Clock"] = []() { runClockLoop(); };
-    _startupApps["Custom SubGHz"] = []() { sendCustomRF(); };
-    _startupApps["GPS Tracker"] = []() { GPSTracker(); };
 #if defined(ARDUINO_USB_MODE) && !defined(USE_SD_MMC)
     _startupApps["Mass Storage"] = []() { MassStorage(); };
 #endif
-    _startupApps["Wardriving"] = []() { Wardriving(); };
     _startupApps["WebUI"] = []() { startWebUi(); };
-    _startupApps["PN532 BLE"] = []() { Pn532ble(); };
-    _startupApps["PN532Killer"] = []() { PN532KillerTools(); };
 }
 
-bool StartupApp::startApp(const String &appName) const {
+bool StartupApp::startApp(const String &appName) {
     auto it = _startupApps.find(appName);
+
+    // Check if the app exists in our map
     if (it == _startupApps.end()) {
         Serial.println("Invalid startup app: " + appName);
         return false;
     }
 
-    it->second();
-
-    delay(200);
-    tft.fillScreen(bruceConfig.bgColor);
+    it->second(); // Execute the lambda function for the selected app
 
     return true;
 }
