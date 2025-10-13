@@ -1,6 +1,11 @@
 #ifndef __GLOBALS__
 #define __GLOBALS__
 
+// Timezone settings for Italy (Central European Time)
+#define TIMEZONE_OFFSET (3600)      // UTC+1
+#define DST_OFFSET (3600)           // Additional offset for Daylight Saving Time
+
+
 #include <interface.h>
 #include <precompiler_flags.h>
 // Globals.h

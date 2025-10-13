@@ -13,3 +13,5 @@ include/webFiles.h
 include/current_year.h
 checksum.sha256
 /*.bin
+
+/src/core/menu_items/secrets.h

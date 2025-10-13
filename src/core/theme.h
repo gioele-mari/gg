@@ -20,6 +20,7 @@ struct themeFiles {
     String interpreter = "";
     String others = "";
     String clock = "";
+    String calendar = "";
     String connect = "";
     String config = "";
     String boot_img = "";
@@ -45,6 +46,7 @@ struct themeInfo {
     bool interpreter = false;
     bool others = false;
     bool clock = false;
+    bool calendar = false;
     bool connect = false;
     bool config = false;
     bool boot_img = false;

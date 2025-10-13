@@ -4,6 +4,7 @@
 #include <MenuItemInterface.h>
 
 #include "menu_items/BleMenu.h"
+#include "menu_items/CalendarMenu.h"
 #include "menu_items/ClockMenu.h"
 #include "menu_items/ConfigMenu.h"
 #include "menu_items/ConnectMenu.h"
@@ -21,6 +22,7 @@ public:
     FileMenu fileMenu;
     BleMenu bleMenu;
     ClockMenu clockMenu;
+    CalendarMenu calendarMenu;
     ConnectMenu connectMenu;
     ConfigMenu configMenu;
 #ifndef NO_GPS

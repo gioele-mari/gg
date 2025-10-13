@@ -148,6 +148,12 @@ void BruceConfig::fromFile(bool checkFS) {
         count++;
         log_e("Fail");
     }
+    if (!setting["calendar"].isNull()) {
+        theme.calendar = setting["calendar"].as<bool>();
+    } else {
+        count++;
+        log_e("Fail");
+    }
 
     if (!setting["rot"].isNull()) {
         rotation = setting["rot"].as<int>();
@@ -255,14 +261,12 @@ void BruceConfig::fromFile(bool checkFS) {
 
     //@IncursioHack
     if (!setting["wifiMAC"].isNull()) {
-    wifiMAC = setting["wifiMAC"].as<String>();
+        wifiMAC = setting["wifiMAC"].as<String>();
     } else {
         wifiMAC = "";
         count++;
         log_e("wifiMAC not found, using default");
     }
-
-
 
     // Wifi List
     if (!setting["wifi"].isNull()) {
