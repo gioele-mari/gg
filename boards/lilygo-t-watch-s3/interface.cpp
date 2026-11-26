@@ -35,9 +35,6 @@ static DeviceTouch touchCfg() {
     return cfg;
 }
 
-// Used by the calibration screen in touch_cal.cpp
-DeviceTouch watchTouchConfig() { return touchCfg(); }
-
 /***************************************************************************************
 ** Function name: _setup_gpio()
 ** Location: main.cpp
@@ -193,8 +190,9 @@ void _setBrightness(uint8_t brightval) { hal_bright_set(TFT_BL, brightval); }
 **********************************************************************/
 void InputHandler(void) {
     BruceTouchPoint t;
-    if (!watchTouchRead(touchCfg(), t)) return;
+    if (!watchTouchRead(t)) return;
     if (!hal_touch_apply(t)) return;
+    if (LongPress) return; // read continuously: do not buzz every cycle
     drv.setWaveform(0, 75);
     drv.setWaveform(1, 0); // end waveform
     drv.run();

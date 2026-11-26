@@ -7,6 +7,8 @@
 #include "core/bus_HAL.h"
 #include "modules/badusb_ble/ducky_typer.h"
 #include <globals.h>
+#include <memory>
+#include <new>
 
 uint32_t uptimeCallback(cmd *c) {
     // https://github.com/espressif/arduino-esp32/blob/66c9c0b1a6a36b85d27cdac0fb52098368de1a09/libraries/WebServer/examples/AdvancedWebServer/AdvancedWebServer.ino#L64
@@ -331,7 +333,14 @@ uint32_t displayCallback(cmd *c) {
         if (tft.getLogging()) serialDevice->println("Display: Logging tft is ACTIVATED");
         else serialDevice->println("Display: Logging tft is DEACTIVATED");
     } else if (opt == "dump") {
-        uint8_t binData[MAX_LOG_ENTRIES * MAX_LOG_SIZE];
+        // On the heap: a local array this large (8 KB) is as big as the whole stack of this task,
+        // and it is reserved for every "display" command, not just "dump"
+        std::unique_ptr<uint8_t[]> dumpBuffer(new (std::nothrow) uint8_t[MAX_LOG_ENTRIES * MAX_LOG_SIZE]);
+        if (!dumpBuffer) {
+            serialDevice->println("Display: not enough memory");
+            return false;
+        }
+        uint8_t *binData = dumpBuffer.get();
         size_t binSize = 0;
         tft.getBinLog(binData, binSize);
 

@@ -204,6 +204,8 @@ bool tft_logger::isLogEqual(const tftLog &a, const tftLog &b) {
 
 void tft_logger::pushLogIfUnique(const tftLog &l) {
     if (!log) return;
+    // A live mirror needs every operation: drawing something already logged still changes the screen
+    if (async_serial && asyncSerialQueue) { xQueueSend(asyncSerialQueue, &l, 0); }
     for (int i = 0; i < logCount; i++) {
         if (isLogEqual(log[i], l)) {
             return; // Entry already exists
@@ -212,7 +214,6 @@ void tft_logger::pushLogIfUnique(const tftLog &l) {
     memcpy(log[logWriteIndex].data, l.data, l.data[1]);
     logWriteIndex = (logWriteIndex + 1) % MAX_LOG_ENTRIES;
     if (logCount < MAX_LOG_ENTRIES) ++logCount;
-    if (async_serial && asyncSerialQueue) { xQueueSend(asyncSerialQueue, &l, 0); }
 }
 
 bool tft_logger::removeLogEntriesInsideRect(int rx, int ry, int rw, int rh) {

@@ -9,14 +9,20 @@ namespace {
 constexpr int PANEL = 240;
 constexpr int POINTS = 5;
 constexpr uint32_t RELEASE_MS = 80;       // a shorter gap is the finger flickering, not a release
-constexpr uint32_t GHOST_HOLD_MS = 1500;  // a touch this long and this still may be a phantom
+constexpr uint32_t REPEAT_DELAY_MS = 600; // a finger held this long starts repeating
+constexpr uint32_t REPEAT_EVERY_MS = 250;
+constexpr uint32_t GHOST_HOLD_MS = 4000;  // a touch this long and this still may be a phantom
 constexpr uint32_t GHOST_FORGET_MS = 2000;
 constexpr uint32_t TARGET_TIMEOUT_MS = 20000;
 constexpr float MAX_ERROR_PX = 18.0f;
 
-// corrected = a * raw + b, on the unrotated sensor coordinates
+// Full affine map from the sensor to the screen as seen at rotation 0:
+//   x = m[0] * rawX + m[1] * rawY + m[2]
+//   y = m[3] * rawX + m[4] * rawY + m[5]
+// Being measured from real taps, it also covers swapped or mirrored axes.
+// The default is the orientation verified on the watch: at rotation 2 the screen matches the sensor.
 struct Calibration {
-    float ax = 1, bx = 0, ay = 1, by = 0;
+    float m[6] = {-1, 0, PANEL - 1, 0, -1, PANEL - 1};
 };
 
 Calibration calibration;
@@ -24,53 +30,45 @@ bool loaded = false;
 bool stored = false; // a calibration exists in NVS
 volatile bool calibrating = false; // the input task must leave the sensor alone meanwhile
 
+// "watchtouch2": values saved by the earlier per-axis calibration are not compatible
 void load() {
     loaded = true;
     Preferences prefs;
-    if (!prefs.begin("watchtouch", true)) return; // never calibrated
-    stored = prefs.getBool("ok", false);
-    if (stored) {
-        calibration.ax = prefs.getFloat("ax", 1);
-        calibration.bx = prefs.getFloat("bx", 0);
-        calibration.ay = prefs.getFloat("ay", 1);
-        calibration.by = prefs.getFloat("by", 0);
-    }
+    if (!prefs.begin("watchtouch2", true)) return; // never calibrated
+    Calibration saved;
+    stored = prefs.getBytes("m", saved.m, sizeof saved.m) == sizeof saved.m;
+    if (stored) calibration = saved;
     prefs.end();
 }
 
 void save() {
     Preferences prefs;
-    if (!prefs.begin("watchtouch", false)) return;
-    prefs.putFloat("ax", calibration.ax);
-    prefs.putFloat("bx", calibration.bx);
-    prefs.putFloat("ay", calibration.ay);
-    prefs.putFloat("by", calibration.by);
-    prefs.putBool("ok", true);
+    if (!prefs.begin("watchtouch2", false)) return;
+    stored = prefs.putBytes("m", calibration.m, sizeof calibration.m) == sizeof calibration.m;
     prefs.end();
-    stored = true;
 }
 
-// Same swap and mirror as hal_touch_read()
-void rawToScreen(const DeviceTouch &cfg, int &x, int &y) {
-    uint8_t r = bruceConfigPins.rotation & 0x03;
-    if (cfg.SwapXY[r]) {
-        int t = x;
-        x = y;
-        y = t;
+// Screen coordinates at the current rotation <-> the same spot at rotation 0
+void toRotation0(float &x, float &y) {
+    float cx = x, cy = y;
+    switch (bruceConfigPins.rotation & 0x03) {
+        case 1: cx = PANEL - 1 - y, cy = x; break;
+        case 2: cx = PANEL - 1 - x, cy = PANEL - 1 - y; break;
+        case 3: cx = y, cy = PANEL - 1 - x; break;
     }
-    if (cfg.MirrorX[r]) x = PANEL - x;
-    if (cfg.MirrorY[r]) y = PANEL - y;
+    x = cx;
+    y = cy;
 }
 
-void screenToRaw(const DeviceTouch &cfg, int &x, int &y) {
-    uint8_t r = bruceConfigPins.rotation & 0x03;
-    if (cfg.MirrorX[r]) x = PANEL - x;
-    if (cfg.MirrorY[r]) y = PANEL - y;
-    if (cfg.SwapXY[r]) {
-        int t = x;
-        x = y;
-        y = t;
+void fromRotation0(float &x, float &y) {
+    float sx = x, sy = y;
+    switch (bruceConfigPins.rotation & 0x03) {
+        case 1: sx = y, sy = PANEL - 1 - x; break;
+        case 2: sx = PANEL - 1 - x, sy = PANEL - 1 - y; break;
+        case 3: sx = PANEL - 1 - y, sy = x; break;
     }
+    x = sx;
+    y = sy;
 }
 
 // Raw read that hides a phantom: a spot that never moves, seen mostly while charging over USB
@@ -102,22 +100,44 @@ bool readFiltered(int &x, int &y) {
     return true;
 }
 
-// Least squares line through the samples of one axis
-bool fitAxis(const float *raw, const float *ideal, float &a, float &b) {
-    float sr = 0, si = 0, srr = 0, sri = 0;
+float det3(const float a[3][3]) {
+    return a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+           a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+           a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+}
+
+// Least squares plane target = k[0] * rawX + k[1] * rawY + k[2]
+bool fitPlane(const float *rawX, const float *rawY, const float *target, float *k) {
+    float a[3][3] = {}, b[3] = {};
     for (int i = 0; i < POINTS; i++) {
-        sr += raw[i];
-        si += ideal[i];
-        srr += raw[i] * raw[i];
-        sri += raw[i] * ideal[i];
+        const float row[3] = {rawX[i], rawY[i], 1};
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) a[r][c] += row[r] * row[c];
+            b[r] += row[r] * target[i];
+        }
     }
-    float den = POINTS * srr - sr * sr;
-    if (fabsf(den) < 1.0f) return false;
-    a = (POINTS * sri - sr * si) / den;
-    b = (si - a * sr) / POINTS;
-    if (a < 0.6f || a > 1.6f) return false;
-    for (int i = 0; i < POINTS; i++)
-        if (fabsf(a * raw[i] + b - ideal[i]) > MAX_ERROR_PX) return false; // one tap missed its target
+    float det = det3(a);
+    if (fabsf(det) < 1.0f) return false;
+    for (int column = 0; column < 3; column++) { // Cramer's rule
+        float t[3][3];
+        memcpy(t, a, sizeof t);
+        for (int r = 0; r < 3; r++) t[r][column] = b[r];
+        k[column] = det3(t) / det;
+    }
+    return true;
+}
+
+bool fit(const float *rawX, const float *rawY, const float *x, const float *y, Calibration &result) {
+    float *m = result.m;
+    if (!fitPlane(rawX, rawY, x, m) || !fitPlane(rawX, rawY, y, m + 3)) return false;
+    // A plausible panel has a scale close to 1; a collapsed or wild map means wrong taps
+    float area = fabsf(m[0] * m[4] - m[1] * m[3]);
+    if (area < 0.4f || area > 2.5f) return false;
+    for (int i = 0; i < POINTS; i++) {
+        float dx = m[0] * rawX[i] + m[1] * rawY[i] + m[2] - x[i];
+        float dy = m[3] * rawX[i] + m[4] * rawY[i] + m[5] - y[i];
+        if (dx * dx + dy * dy > MAX_ERROR_PX * MAX_ERROR_PX) return false; // one tap missed its target
+    }
     return true;
 }
 
@@ -171,9 +191,9 @@ bool sampleTouch(float &x, float &y) {
 
 } // namespace
 
-bool watchTouchRead(const DeviceTouch &cfg, BruceTouchPoint &out) {
+bool watchTouchRead(BruceTouchPoint &out) {
     static bool down = false;
-    static uint32_t lastSeen = 0, lastReport = 0;
+    static uint32_t lastSeen = 0, lastReport = 0, downSince = 0;
     if (calibrating) {
         down = true; // the finger of the last target must be lifted before it counts again
         lastSeen = millis();
@@ -187,24 +207,28 @@ bool watchTouchRead(const DeviceTouch &cfg, BruceTouchPoint &out) {
         return false;
     }
     lastSeen = millis();
-    // One event per tap, so holding a key does not type it twice
-    if (down && !(LongPress && millis() - lastReport > 200)) return false;
-    down = true;
+    // One event per tap, then a slow repeat while the finger stays down. The input task wipes the
+    // flags every few cycles, so during a menu long press the event must be raised on every read
+    if (!down) {
+        down = true;
+        downSince = millis();
+    } else if (!LongPress &&
+               (millis() - downSince < REPEAT_DELAY_MS || millis() - lastReport < REPEAT_EVERY_MS)) {
+        return false;
+    }
     lastReport = millis();
 
-    x = constrain((int)lroundf(calibration.ax * x + calibration.bx), 0, PANEL - 1);
-    y = constrain((int)lroundf(calibration.ay * y + calibration.by), 0, PANEL - 1);
-    rawToScreen(cfg, x, y);
-    out.x = constrain(x, 0, PANEL - 1);
-    out.y = constrain(y, 0, PANEL - 1);
+    const float *m = calibration.m;
+    float sx = m[0] * x + m[1] * y + m[2];
+    float sy = m[3] * x + m[4] * y + m[5];
+    fromRotation0(sx, sy);
+    out.x = constrain((int)lroundf(sx), 0, PANEL - 1);
+    out.y = constrain((int)lroundf(sy), 0, PANEL - 1);
     out.pressed = true;
     return true;
 }
 
 void calibrateWatchTouch() {
-    // Orientation maps of this board, needed to turn the targets into sensor coordinates
-    extern DeviceTouch watchTouchConfig();
-    const DeviceTouch cfg = watchTouchConfig();
     const int TX[POINTS] = {30, 210, 30, 210, 120};
     const int TY[POINTS] = {30, 30, 210, 210, 120};
 
@@ -222,24 +246,21 @@ void calibrateWatchTouch() {
                 cancelled = true;
                 break;
             }
-            int x = TX[i], y = TY[i];
-            screenToRaw(cfg, x, y);
-            idealX[i] = x;
-            idealY[i] = y;
+            Serial.printf("Touch target %d,%d raw %.0f,%.0f\n", TX[i], TY[i], rawX[i], rawY[i]);
+            idealX[i] = TX[i];
+            idealY[i] = TY[i];
+            toRotation0(idealX[i], idealY[i]);
             drawTarget(TX[i], TY[i], i, true);
             vTaskDelay(250 / portTICK_PERIOD_MS);
         }
         if (cancelled) break;
 
         Calibration result;
-        if (fitAxis(rawX, idealX, result.ax, result.bx) && fitAxis(rawY, idealY, result.ay, result.by)) {
+        if (fit(rawX, rawY, idealX, idealY, result)) {
             calibration = result;
             loaded = true;
             save();
             saved = true;
-            Serial.printf(
-                "Touch calibration: x %.3f %.1f, y %.3f %.1f\n", result.ax, result.bx, result.ay, result.by
-            );
         } else {
             displayError("Imprecisa, riprova");
             vTaskDelay(1500 / portTICK_PERIOD_MS);
