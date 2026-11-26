@@ -3,7 +3,7 @@
 
 bool is_free_gpio_pin(int pin_no) {
     // check if pin_no is usable for general GPIO
-    std::vector<int> usable_pins = {GROVE_SDA, GROVE_SCL};
+    std::vector<int> usable_pins = {bruceConfigPins.i2c_bus.sda, bruceConfigPins.i2c_bus.scl};
 
 #if defined(ARDUINO_M5STICK_C_PLUS2) || defined(ARDUINO_M5STICK_C_PLUS)
     usable_pins.insert(usable_pins.end(), {25, 26, 32, 33, 0});
@@ -45,8 +45,8 @@ uint32_t gpioModeCallback(cmd *c) {
         }
     }
 
-    Serial.print("Invalid args: ");
-    Serial.println(args);
+    serialDevice->print("Invalid args: ");
+    serialDevice->println(args);
     return false;
 }
 
@@ -68,8 +68,8 @@ uint32_t gpioSetCallback(cmd *c) {
         }
     }
 
-    Serial.print("Invalid args: ");
-    Serial.println(args);
+    serialDevice->print("Invalid args: ");
+    serialDevice->println(args);
     return false;
 }
 
@@ -85,13 +85,13 @@ uint32_t gpioReadCallback(cmd *c) {
     if (sscanf(args.c_str(), "%d", &pin_number) == 1) {
         // check usable pins according to the env
         if (is_free_gpio_pin(pin_number)) {
-            Serial.println(digitalRead(pin_number));
+            serialDevice->println(digitalRead(pin_number));
             return true;
         }
     }
 
-    Serial.print("Invalid args: ");
-    Serial.println(args);
+    serialDevice->print("Invalid args: ");
+    serialDevice->println(args);
     return false;
 }
 

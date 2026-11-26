@@ -5,24 +5,29 @@
 #include "gpio_commands.h"
 #include "interpreter_commands.h"
 #include "ir_commands.h"
+#include "led_commands.h"
 #include "power_commands.h"
+#include "rf_commands.h"
+#include "rfid_commands.h"
 #include "screen_commands.h"
 #include "settings_commands.h"
 #include "sound_commands.h"
 #include "storage_commands.h"
 #include "util_commands.h"
 #include "wifi_commands.h"
+#include "wire_commands.h"
+#include <globals.h>
 
 void cliErrorCallback(cmd_error *e) {
     CommandError cmdError(e); // Create wrapper object
 
-    Serial.print("ERROR: ");
-    Serial.println(cmdError.toString());
+    serialDevice->print("ERROR: ");
+    serialDevice->println(cmdError.toString());
 
     if (cmdError.hasCommand()) {
-        Serial.print("Did you mean \"");
-        Serial.print(cmdError.getCommand().toString());
-        Serial.println("\"?");
+        serialDevice->print("Did you mean \"");
+        serialDevice->print(cmdError.getCommand().toString());
+        serialDevice->println("\"?");
     }
 }
 
@@ -35,10 +40,16 @@ void SerialCli::setup() {
     createGpioCommands(&_cli);
     createIrCommands(&_cli);
     createPowerCommands(&_cli);
+    createRfCommands(&_cli);
+    createRfidCommands(&_cli);
     createSettingsCommands(&_cli);
     createStorageCommands(&_cli);
     createUtilCommands(&_cli);
     createWifiCommands(&_cli);
+
+#ifndef LITE_VERSION
+    createWireCommands(&_cli);
+#endif
 
 #ifdef USB_as_HID
     createBadUsbCommands(&_cli);
@@ -46,10 +57,11 @@ void SerialCli::setup() {
 #ifndef LITE_VERSION
     createInterpreterCommands(&_cli);
 #endif
-#ifdef HAS_SCREEN
+#ifndef USE_DUMMY_TFT
     createScreenCommands(&_cli);
 #endif
-#if defined(HAS_NS4168_SPKR) || defined(BUZZ_PIN)
-    createSoundCommands(&_cli);
+#ifdef HAS_RGB_LED
+    createLedCommands(&_cli);
 #endif
+    createSoundCommands(&_cli);
 }

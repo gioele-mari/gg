@@ -20,11 +20,12 @@ struct themeFiles {
     String interpreter = "";
     String others = "";
     String clock = "";
-    String calendar = "";
     String connect = "";
     String config = "";
     String boot_img = "";
     String boot_sound = "";
+    String lora = "";
+    String wire = "";
 };
 
 struct themeInfo {
@@ -46,11 +47,13 @@ struct themeInfo {
     bool interpreter = false;
     bool others = false;
     bool clock = false;
-    bool calendar = false;
     bool connect = false;
     bool config = false;
     bool boot_img = false;
     bool boot_sound = false;
+    bool lora = false;
+    bool wire = false;
+    int gifDuration = 0;
 
     // Theme file paths, colors and border
     themeFiles paths;
@@ -69,10 +72,10 @@ public:
     // UI Color
     void _setUiColor(uint16_t primary, uint16_t *secondary = nullptr, uint16_t *background = nullptr);
 
-    bool openThemeFile(FS *fs, String filepath);
+    bool openThemeFile(FS *fs, String filepath, bool overwriteConfigSettings);
     bool validateImgFile(FS *fs, String filepath);
-    String getThemeItemImg(String item) {
-        return themePath.substring(0, themePath.lastIndexOf('/')) + "/" + item;
+    const String& getThemeItemImg(const String& item) const {
+        return item;
     };
     void removeTheme(void);
     FS *themeFS(void);
