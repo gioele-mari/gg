@@ -7,6 +7,7 @@
 #include <Wire.h>
 #include <XPowersLib.h>
 #include <interface.h>
+#include "touch_cal.h"
 
 XPowersAXP2101 axp192;
 
@@ -33,6 +34,9 @@ static DeviceTouch touchCfg() {
     }
     return cfg;
 }
+
+// Used by the calibration screen in touch_cal.cpp
+DeviceTouch watchTouchConfig() { return touchCfg(); }
 
 /***************************************************************************************
 ** Function name: _setup_gpio()
@@ -188,17 +192,12 @@ void _setBrightness(uint8_t brightval) { hal_bright_set(TFT_BL, brightval); }
 ** Handles the variables PrevPress, NextPress, SelPress, AnyKeyPress and EscPress
 **********************************************************************/
 void InputHandler(void) {
-    static unsigned long tm = 0;
-    if (millis() - tm > 200 || LongPress) {
-        BruceTouchPoint t;
-        if (hal_touch_read(touchCfg(), t)) {
-            tm = millis();
-            if (!hal_touch_apply(t)) return;
-            drv.setWaveform(0, 75);
-            drv.setWaveform(1, 0); // end waveform
-            drv.run();
-        }
-    }
+    BruceTouchPoint t;
+    if (!watchTouchRead(touchCfg(), t)) return;
+    if (!hal_touch_apply(t)) return;
+    drv.setWaveform(0, 75);
+    drv.setWaveform(1, 0); // end waveform
+    drv.run();
 }
 
 /*********************************************************************

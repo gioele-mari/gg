@@ -3,6 +3,7 @@
 #include "core/display.h"
 #include "core/utils.h"
 #include "modules/apps/calculator.h"
+#include "modules/apps/catalog.h"
 #include "modules/apps/puzzle15.h"
 #include "modules/apps/trains.h"
 
@@ -11,6 +12,7 @@ void AppsMenu::optionsMenu() {
         {"Calcolatrice", calculatorApp},
         {"Gioco del 15", puzzle15App  },
         {"Treni",        trainsApp    },
+        {"Catalogo",     catalogApp   },
     };
 
     addOptionToMainMenu();

@@ -1,3 +1,6 @@
+#ifdef HAS_WATCH_TOUCH_CAL
+#include "touch_cal.h"
+#endif
 #include "core/main_menu.h"
 #include <globals.h>
 
@@ -567,6 +570,9 @@ void setup() {
     startSerialCommandsHandlerTask(true);
 
     wakeUpScreen();
+#if defined(HAS_WATCH_TOUCH_CAL)
+    calibrateWatchTouchIfMissing();
+#endif
     if (bruceConfig.startupApp != "" && !startupApp.startApp(bruceConfig.startupApp)) {
         bruceConfig.setStartupApp("");
     }

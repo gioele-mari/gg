@@ -9,6 +9,9 @@
 #ifdef HAS_RGB_LED
 #include "core/led_control.h"
 #endif
+#ifdef HAS_WATCH_TOUCH_CAL
+#include "touch_cal.h"
+#endif
 
 /*********************************************************************
 **  Function: optionsMenu
@@ -71,6 +74,9 @@ void ConfigMenu::displayUIMenu() {
             {"UI Theme",    [this]() { setTheme(); }                        },
 #if defined(HAS_RESISTIVE_TOUCH)
             {"Calibrate Touch", []() { calibrateTouch(); }                  },
+#endif
+#if defined(HAS_WATCH_TOUCH_CAL)
+            {"Calibrate Touch", []() { calibrateWatchTouch(); }             },
 #endif
             {"Back",        []() {}                                         },
         };
